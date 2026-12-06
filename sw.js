@@ -1,4 +1,4 @@
-const CACHE_NAME = 'glass-planner-v26';
+const CACHE_NAME = 'glass-planner-v27';
 const urlsToCache = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const urlsToCache = [
   './ingilizce.html',
   './kitap1.html',
   './makale.html',
+  './sigara.html',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
   './yatirim1.html',
