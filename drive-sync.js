@@ -34,7 +34,8 @@ const DOMAINS = {
     yatirim:   { file: 'yatirim.json',   keys: ['liquid_trader_db_v3', 'liquid_trader_settings_v3'] },
     ingilizce: { file: 'ingilizce.json', prefixes: ['eng_day_', 'eng_done_'] },
     sozluk:    { file: 'sozluk.json',    keys: ['sozlukKelimeler'] },
-    makale:    { file: 'makale.json',    keys: ['makale_app_v1'] }
+    makale:    { file: 'makale.json',    keys: ['makale_app_v1'] },
+    sigara:    { file: 'sigara.json',    keys: ['sigaraBirakData_v1'] }
 };
 const SESSION_FILE = '_session.json';
 const NEVER_SYNC_PREFIXES = ['101_v', 'devam_', '_dbsync_'];
