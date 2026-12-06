@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Sigarayı Bırak - MSEFAGOR</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+
+    <!-- Cloud sync -->
+    <script>
+        window.SYNC_KEYS = ['sigaraBirakData_v1'];
+        window.addEventListener('dbsynced', () => {
+            try { if (typeof reloadFromStorage === 'function') reloadFromStorage(); }
+            catch (e) { console.warn('sigara refresh after sync:', e); }
+        });
+    </script>
+    <script type="module" src="./drive-sync.js?v=3"></script>
+
+    <style>
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+
+            --fresh-color: #5ee7df;
+            --fresh-gradient: linear-gradient(135deg, #5ee7df 0%, #8f9cff 100%);
+            --money-color: #f7b733;
+            --money-gradient: linear-gradient(45deg, #fc4a1a 0%, #f7b733 100%);
+            --health-color: #43e97b;
+            --health-gradient: linear-gradient(90deg, #43e97b 0%, #38f9d7 100%);
+            --danger-color: #ff4b1f;
+            --text-muted: rgba(255, 255, 255, 0.5);
+            --safe-bottom: env(safe-area-inset-bottom);
+
+            --bg-gradient: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            --text-color: #ffffff;
+            --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            margin: 0; padding: 0; font-family: var(--font-family);
+            background: var(--bg-gradient); color: var(--text-color);
+            min-height: 100vh; display: flex; justify-content: center;
+            align-items: flex-start; overflow-x: hidden;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(90px + env(safe-area-inset-bottom));
+        }
+
+        .blobs { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; overflow: hidden; }
+        .blob { position: absolute; filter: blur(80px); opacity: 0.55; animation: move 10s infinite alternate; }
+        .blob-1 { top: 8%; left: 6%; width: 300px; height: 300px; background: #1fa2a0; border-radius: 40% 60% 70% 30%; }
+        .blob-2 { bottom: 10%; right: 8%; width: 350px; height: 350px; background: #4361ee; border-radius: 60% 40% 30% 70%; animation-delay: -5s; }
+        .blob-3 { top: 45%; left: 35%; width: 200px; height: 200px; background: #7b2cbf; opacity: 0.35; border-radius: 50%; animation-delay: -2s; }
+        @keyframes move { from { transform: translate(0, 0) rotate(0deg); } to { transform: translate(20px, 40px) rotate(20deg); } }
+
+        .container {
+            width: 100%; max-width: 600px; padding: 14px 22px;
+            display: flex; flex-direction: column; gap: 16px; position: relative;
+        }
+
+        .tab-content { display: none; flex-direction: column; gap: 14px; animation: fadeIn 0.3s ease; }
+        .tab-content.active { display: flex; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Header */
+        .header-wrapper {
+            display: flex; justify-content: center; align-items: center;
+            position: relative; margin-top: 4px; margin-bottom: 6px; min-height: 52px;
+        }
+        .app-header { text-align: center; }
+        .liquid-brand {
+            font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 2.5px;
+            background: linear-gradient(90deg, #a1fff4, #c2d4ff);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            margin-bottom: 2px; opacity: 0.9;
+        }
+        .liquid-title {
+            font-size: 26px; font-weight: 800; letter-spacing: -0.4px;
+            background: linear-gradient(135deg, #fff 0%, #5ee7df 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 16px rgba(94, 231, 223, 0.4)); margin: 0;
+        }
+        .round-badge {
+            position: absolute; top: 50%; transform: translateY(-50%);
+            width: 48px; height: 48px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            color: #fff; line-height: 1.1; text-decoration: none; cursor: pointer;
+        }
+        .round-badge:active { transform: translateY(-50%) scale(0.92); }
+        .home-badge { left: 0; }
+        .home-badge svg { width: 21px; height: 21px; }
+        .day-badge { right: 0; }
+        .badge-num { font-size: 16px; font-weight: 800; color: var(--fresh-color); font-variant-numeric: tabular-nums; }
+        .badge-lbl { font-size: 10px; font-weight: 600; opacity: 0.8; }
+
+        /* Glass card */
+        .glass-card {
+            background: var(--glass-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); border-radius: 24px;
+            padding: 18px 16px; box-shadow: var(--glass-shadow);
+        }
+        h3 { font-size: 17px; margin: 0 0 14px 0; font-weight: 700; letter-spacing: 0.3px; display: flex; align-items: center; gap: 9px; }
+        h3 i { font-size: 15px; opacity: 0.85; }
+
+        /* Form */
+        .field { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
+        .field label { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7; }
+        .field-row { display: flex; gap: 10px; }
+        .field-row .field { flex: 1; min-width: 0; }
+        .input {
+            background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white; padding: 15px 16px; border-radius: 16px; font-size: 16px; font-family: var(--font-family);
+            outline: none; width: 100%; -webkit-appearance: none; appearance: none; min-height: 52px;
+        }
+        .input:focus { border-color: rgba(94,231,223,0.7); background: rgba(255,255,255,0.13); }
+        input[type="datetime-local"].input { color-scheme: dark; }
+        .input-suffix { position: relative; }
+        .input-suffix .input { padding-right: 52px; }
+        .input-suffix span {
+            position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
+            font-size: 13px; font-weight: 700; opacity: 0.55; pointer-events: none;
+        }
+        .hint { font-size: 12px; opacity: 0.6; line-height: 1.5; margin: -4px 2px 14px; }
+
+        .btn-primary {
+            width: 100%; padding: 16px; border-radius: 18px; border: none;
+            background: var(--fresh-gradient); color: #08202a; font-size: 16px; font-weight: 800;
+            cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;
+            box-shadow: 0 10px 25px rgba(94, 231, 223, 0.3);
+        }
+        .btn-primary:active { transform: scale(0.98); }
+        .btn-soft {
+            width: 100%; padding: 15px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.18);
+            background: rgba(255,255,255,0.08); color: #fff; font-size: 15px; font-weight: 600;
+            cursor: pointer; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 10px;
+        }
+        .btn-soft:active { transform: scale(0.98); }
+        .btn-danger-soft { border-color: rgba(255,75,31,0.45); color: #ff8266; background: rgba(255,75,31,0.12); }
+
+        /* Setup */
+        .setup-hero { text-align: center; padding: 6px 4px 18px; }
+        .setup-icon {
+            width: 74px; height: 74px; border-radius: 24px; margin: 0 auto 14px;
+            background: var(--fresh-gradient); color: #08202a;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 14px 30px rgba(94,231,223,0.35), inset 0 1px 0 rgba(255,255,255,0.4);
+        }
+        .setup-icon svg { width: 38px; height: 38px; }
+        .setup-title { font-size: 20px; font-weight: 800; margin: 0 0 6px; }
+        .setup-text { font-size: 13.5px; opacity: 0.72; line-height: 1.55; margin: 0; }
+
+        /* === SAYAÇ === */
+        .hero { text-align: center; padding: 22px 14px 18px; }
+        .ring-wrap { position: relative; width: 220px; height: 220px; margin: 0 auto 6px; }
+        .ring-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+        .ring-track { fill: none; stroke: rgba(255,255,255,0.08); stroke-width: 12; }
+        .ring-prog { fill: none; stroke: url(#ringGrad); stroke-width: 12; stroke-linecap: round; transition: stroke-dashoffset 0.8s ease; filter: drop-shadow(0 0 8px rgba(94,231,223,0.55)); }
+        .ring-center {
+            position: absolute; inset: 0; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; gap: 2px;
+        }
+        .ring-num {
+            font-size: 54px; font-weight: 900; letter-spacing: -1.5px; line-height: 1;
+            background: linear-gradient(135deg, #ffffff 0%, #5ee7df 100%);
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+            font-variant-numeric: tabular-nums;
+        }
+        .ring-unit { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.75; }
+        .ring-sub { font-size: 11.5px; opacity: 0.55; margin-top: 6px; max-width: 150px; line-height: 1.35; }
+
+        .time-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 14px; }
+        .time-cell {
+            background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.07);
+            border-radius: 16px; padding: 12px 2px 10px; text-align: center;
+        }
+        .time-val { font-size: 23px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; line-height: 1.1; }
+        .time-lbl { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; opacity: 0.55; margin-top: 4px; }
+        .time-cell.sec .time-val { color: var(--fresh-color); }
+        .quit-since { font-size: 12.5px; opacity: 0.6; margin-top: 14px; }
+        .quit-since b { opacity: 1; color: #fff; font-weight: 700; }
+
+        .totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .total-item { text-align: center; padding: 4px 2px; }
+        .total-val { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+        .total-lbl { font-size: 10.5px; opacity: 0.55; margin-top: 3px; letter-spacing: 0.5px; text-transform: uppercase; font-weight: 600; }
+
+        .next-goal { display: flex; align-items: center; gap: 14px; }
+        .next-icon {
+            width: 46px; height: 46px; border-radius: 15px; flex-shrink: 0;
+            background: var(--health-gradient); color: #052e16;
+            display: flex; align-items: center; justify-content: center; font-size: 18px;
+            box-shadow: 0 8px 18px rgba(67,233,123,0.3);
+        }
+        .next-body { flex: 1; min-width: 0; }
+        .next-label { font-size: 10.5px; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.55; font-weight: 700; }
+        .next-title { font-size: 15px; font-weight: 700; margin-top: 2px; }
+        .next-remain { font-size: 12.5px; opacity: 0.7; margin-top: 2px; }
+        .mini-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; margin-top: 9px; }
+        .mini-bar > div { height: 100%; border-radius: inherit; background: var(--health-gradient); width: 0; transition: width 0.8s ease; }
+
+        /* === İSTATİSTİK === */
+        .money-hero { text-align: center; padding: 22px 14px; }
+        .money-label { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.6; margin-bottom: 8px; font-weight: 700; }
+        .money-value {
+            font-size: 40px; font-weight: 900; letter-spacing: -1px; line-height: 1.1;
+            background: var(--money-gradient); -webkit-background-clip: text; background-clip: text; color: transparent;
+            font-variant-numeric: tabular-nums;
+        }
+        .money-sub { font-size: 12.5px; opacity: 0.7; margin-top: 8px; line-height: 1.5; }
+
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .stat-card {
+            background: var(--glass-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); border-radius: 22px; padding: 16px 14px;
+            box-shadow: var(--glass-shadow); display: flex; flex-direction: column; gap: 6px;
+        }
+        .stat-icon {
+            width: 36px; height: 36px; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center; font-size: 15px; margin-bottom: 4px;
+        }
+        .ic-fresh { background: rgba(94,231,223,0.16); color: #5ee7df; }
+        .ic-money { background: rgba(247,183,51,0.16); color: #f7b733; }
+        .ic-violet { background: rgba(160,140,255,0.18); color: #b6a8ff; }
+        .ic-pink { background: rgba(255,107,157,0.16); color: #ff8fb5; }
+        .stat-val { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.3px; }
+        .stat-lbl { font-size: 12px; opacity: 0.62; line-height: 1.35; }
+
+        .proj-row {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 4px; border-bottom: 1px solid rgba(255,255,255,0.07); font-size: 14px;
+        }
+        .proj-row:last-child { border-bottom: none; }
+        .proj-row span:first-child { opacity: 0.75; }
+        .proj-row b { font-variant-numeric: tabular-nums; color: var(--money-color); }
+        .proj-row b.fresh { color: var(--fresh-color); }
+
+        /* === SAĞLIK === */
+        .health-summary { display: flex; align-items: center; gap: 16px; }
+        .hs-ring { position: relative; width: 74px; height: 74px; flex-shrink: 0; }
+        .hs-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+        .hs-ring .track { fill: none; stroke: rgba(255,255,255,0.08); stroke-width: 8; }
+        .hs-ring .prog { fill: none; stroke: url(#hsGrad); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 0.8s ease; }
+        .hs-ring .hs-txt {
+            position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+            font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums;
+        }
+        .hs-title { font-size: 16px; font-weight: 700; }
+        .hs-sub { font-size: 12.5px; opacity: 0.68; margin-top: 4px; line-height: 1.45; }
+
+        .milestone {
+            background: var(--glass-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); border-radius: 22px; padding: 15px 15px 14px;
+            box-shadow: var(--glass-shadow); transition: border-color 0.3s, background 0.3s;
+        }
+        .ms-head { display: flex; align-items: center; gap: 12px; }
+        .ms-mark {
+            width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800;
+            background: rgba(255,255,255,0.08); border: 1px dashed rgba(255,255,255,0.3); color: rgba(255,255,255,0.6);
+        }
+        .ms-time { font-size: 15.5px; font-weight: 800; letter-spacing: -0.1px; }
+        .ms-status { font-size: 11.5px; opacity: 0.6; margin-top: 2px; font-variant-numeric: tabular-nums; }
+        .ms-pct { margin-left: auto; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; opacity: 0.85; }
+        .ms-bar { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; margin: 12px 0 11px; position: relative; }
+        .ms-bar > div {
+            height: 100%; border-radius: inherit; width: 0;
+            background: linear-gradient(90deg, #5ee7df 0%, #8f9cff 100%);
+            transition: width 0.8s ease; position: relative; overflow: hidden;
+        }
+        .milestone.active .ms-bar > div::after {
+            content: ''; position: absolute; inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent);
+            animation: shimmer 2s infinite;
+        }
+        @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+        .ms-text { font-size: 13.5px; line-height: 1.55; opacity: 0.85; margin: 0; }
+        .ms-text b { color: #fff; }
+        .ms-src { display: inline-block; margin-top: 8px; font-size: 11.5px; color: #8fd3f4; text-decoration: none; opacity: 0.85; }
+        .ms-src i { font-size: 10px; margin-left: 3px; }
+
+        .milestone.done { border-color: rgba(67,233,123,0.35); background: rgba(67,233,123,0.07); }
+        .milestone.done .ms-mark { background: var(--health-color); border: none; color: #08210d; box-shadow: 0 0 12px rgba(67,233,123,0.45); }
+        .milestone.done .ms-bar > div { background: var(--health-gradient); }
+        .milestone.done .ms-pct { color: #8ff0a4; }
+        .milestone.active { border-color: rgba(94,231,223,0.45); }
+        .milestone.active .ms-mark { background: rgba(94,231,223,0.18); border: 1px solid rgba(94,231,223,0.7); color: var(--fresh-color); }
+        .milestone.active .ms-pct { color: var(--fresh-color); }
+        .milestone.upcoming .ms-text { opacity: 0.6; }
+
+        .disclaimer { font-size: 11.5px; opacity: 0.55; line-height: 1.55; text-align: center; padding: 4px 10px 8px; }
+
+        /* Modal (alt sayfa) */
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 200; display: none; align-items: flex-end; }
+        .modal.open { display: flex; }
+        .modal-content {
+            background: #151520; width: 100%; border-radius: 30px 30px 0 0;
+            padding: 26px 22px calc(34px + var(--safe-bottom));
+            border-top: 1px solid var(--glass-border); animation: slideUpModal 0.3s ease;
+            max-height: 88vh; overflow-y: auto; max-width: 600px; margin: 0 auto;
+        }
+        .modal-grip { width: 42px; height: 5px; border-radius: 9px; background: rgba(255,255,255,0.2); margin: -10px auto 18px; }
+        .modal-title { font-size: 19px; font-weight: 800; margin: 0 0 6px; }
+        .modal-text { font-size: 13.5px; opacity: 0.7; line-height: 1.55; margin: 0 0 18px; }
+        @keyframes slideUpModal { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        .toast {
+            position: fixed; left: 50%; bottom: calc(115px + env(safe-area-inset-bottom));
+            transform: translateX(-50%) translateY(18px);
+            background: rgba(20,20,32,0.96); border: 1px solid rgba(255,255,255,0.16);
+            color: #fff; padding: 12px 18px; border-radius: 16px; font-size: 13.5px;
+            z-index: 300; opacity: 0; transition: 0.25s ease; pointer-events: none;
+            max-width: 86%; text-align: center; box-shadow: 0 12px 34px rgba(0,0,0,0.5);
+        }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        .hidden { display: none !important; }
+
+        /* ===================================================== */
+        /* ===  LIQUID DOCK (Meniscus) Navigasyon             === */
+        /* ===================================================== */
+        .liquid-nav {
+            position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
+            padding: 0 18px calc(14px + var(--safe-bottom));
+            pointer-events: none;
+        }
+        .liquid-nav::before {
+            content: ''; position: absolute; left: 0; right: 0; bottom: 0;
+            height: calc(120px + var(--safe-bottom));
+            background: linear-gradient(180deg, rgba(15,18,38,0) 0%, rgba(15,18,38,0.55) 45%, rgba(15,18,38,0.92) 100%);
+            pointer-events: none; z-index: -1;
+        }
+        .dock { position: relative; height: 66px; max-width: 460px; margin: 0 auto; pointer-events: auto; }
+        .dock-skin { position: absolute; left: 0; top: 0; overflow: visible; filter: drop-shadow(0 16px 34px rgba(0,0,0,0.55)); }
+        .dock-glow {
+            position: absolute; top: -34px; left: 0; width: 92px; height: 92px;
+            border-radius: 50%; filter: blur(26px); opacity: 0.55;
+            pointer-events: none; will-change: transform; transition: background 0.45s ease;
+        }
+        .dock-bead {
+            position: absolute; top: -40px; left: 0; width: 58px; height: 58px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            will-change: transform; transition: background 0.45s ease, box-shadow 0.45s ease;
+        }
+        .dock-bead::after {
+            content: ''; position: absolute; inset: 0; border-radius: 50%;
+            background: linear-gradient(180deg, rgba(255,255,255,0.34), rgba(255,255,255,0) 55%);
+            pointer-events: none;
+        }
+        .dock-bead .bead-icon {
+            position: relative; z-index: 2; display: flex; color: #0d1220;
+            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .dock-bead .bead-icon svg { width: 25px; height: 25px; stroke-width: 2.1; }
+        .dock-bead.pop .bead-icon { transform: scale(0.82) rotate(-8deg); }
+        .dock-tabs { position: absolute; inset: 0; display: flex; padding: 0 18px; }
+        .nav-item {
+            flex: 1; background: none; border: none; padding: 0; position: relative;
+            display: flex; align-items: center; justify-content: center;
+            color: var(--text-muted); cursor: pointer;
+        }
+        .nav-item .tab-icon {
+            display: flex; align-items: center; justify-content: center;
+            transition: opacity 0.28s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .nav-item .tab-icon svg { width: 23px; height: 23px; stroke-width: 1.9; }
+        .nav-item .tab-label {
+            position: absolute; bottom: 9px; left: 0; right: 0; text-align: center;
+            font-size: 11px; font-weight: 700; letter-spacing: 0.4px;
+            opacity: 0; transform: translateY(6px);
+            transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none; white-space: nowrap;
+        }
+        .nav-item:active .tab-icon { transform: scale(0.86); }
+        .nav-item.active .tab-icon { opacity: 0; transform: translateY(-14px) scale(0.7); }
+        .nav-item.active .tab-label { opacity: 1; transform: translateY(0); }
+
+        @media (max-width: 370px) {
+            .time-val { font-size: 19px; }
+            .ring-wrap { width: 190px; height: 190px; }
+            .ring-num { font-size: 46px; }
+            .money-value { font-size: 34px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="blobs">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+
+    <!-- SVG gradyanları (halkalar için) -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <defs>
+            <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#5ee7df"/>
+                <stop offset="100%" stop-color="#8f9cff"/>
+            </linearGradient>
+            <linearGradient id="hsGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#43e97b"/>
+                <stop offset="100%" stop-color="#38f9d7"/>
+            </linearGradient>
+        </defs>
+    </svg>
+
+    <div class="container">
+        <div class="header-wrapper">
+            <a href="index.html" class="round-badge home-badge" aria-label="Ana ekran">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </a>
+            <div class="app-header">
+                <div class="liquid-brand">MSEFAGOR</div>
+                <h1 class="liquid-title">Sigarayı Bırak</h1>
+            </div>
+            <div class="round-badge day-badge" onclick="openSettings()" aria-label="Ayarlar">
+                <div class="badge-num" id="badgeNum">0</div>
+                <div class="badge-lbl">gün</div>
+            </div>
+        </div>
+
+        <!-- ========== KURULUM (veri yokken) ========== -->
+        <div id="setupView" class="tab-content">
+            <div class="glass-card">
+                <div class="setup-hero">
+                    <div class="setup-icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2.5" y="13" width="15" height="3.6" rx="0.8"/>
+                            <path d="M13 13v3.6"/>
+                            <path d="M20 13v3.6"/>
+                            <path d="M19.5 10c0-1.3 1.2-1.5 1.2-2.8S19.5 5.5 19.5 4.2"/>
+                            <path d="M3 3l18 18"/>
+                        </svg>
+                    </div>
+                    <h2 class="setup-title">Dumansız yolculuğun başlasın</h2>
+                    <p class="setup-text">Sigarayı bıraktığın anı ve önceki alışkanlığını gir. Sayaç, kazancın ve vücudundaki iyileşme buradan takip edilecek.</p>
+                </div>
+                <div class="field">
+                    <label for="setupQuit">Bırakma tarihi ve saati</label>
+                    <input type="datetime-local" id="setupQuit" class="input">
+                </div>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="setupPerDay">Günde içilen</label>
+                        <div class="input-suffix"><input type="number" inputmode="numeric" min="1" step="1" id="setupPerDay" class="input" value="20"><span>adet</span></div>
+                    </div>
+                    <div class="field">
+                        <label for="setupPrice">Paket fiyatı</label>
+                        <div class="input-suffix"><input type="number" inputmode="decimal" min="0" step="0.5" id="setupPrice" class="input" value="120"><span>₺</span></div>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="setupPack">Paketteki sigara sayısı</label>
+                    <div class="input-suffix"><input type="number" inputmode="numeric" min="1" step="1" id="setupPack" class="input" value="20"><span>adet</span></div>
+                </div>
+                <button class="btn-primary" onclick="saveSetup()"><i class="fa-solid fa-play"></i> Takibi Başlat</button>
+            </div>
+        </div>
+
+        <!-- ========== SAYAÇ ========== -->
+        <div id="tab-sayac" class="tab-content">
+            <div class="glass-card hero">
+                <div class="ring-wrap">
+                    <svg viewBox="0 0 220 220">
+                        <circle class="ring-track" cx="110" cy="110" r="96"/>
+                        <circle class="ring-prog" id="ringProg" cx="110" cy="110" r="96"/>
+                    </svg>
+                    <div class="ring-center">
+                        <div class="ring-num" id="ringNum">0</div>
+                        <div class="ring-unit" id="ringUnit">gün</div>
+                        <div class="ring-sub" id="ringSub">dumansız</div>
+                    </div>
+                </div>
+
+                <div class="time-grid">
+                    <div class="time-cell"><div class="time-val" id="tYear">0</div><div class="time-lbl">Yıl</div></div>
+                    <div class="time-cell"><div class="time-val" id="tDay">0</div><div class="time-lbl">Gün</div></div>
+                    <div class="time-cell"><div class="time-val" id="tHour">00</div><div class="time-lbl">Saat</div></div>
+                    <div class="time-cell"><div class="time-val" id="tMin">00</div><div class="time-lbl">Dakika</div></div>
+                    <div class="time-cell sec"><div class="time-val" id="tSec">00</div><div class="time-lbl">Saniye</div></div>
+                </div>
+                <div class="quit-since">Bırakış: <b id="quitSince">—</b></div>
+            </div>
+
+            <div class="glass-card">
+                <h3><i class="fa-solid fa-hourglass-half"></i> Toplam Süre</h3>
+                <div class="totals">
+                    <div class="total-item"><div class="total-val" id="totDays">0</div><div class="total-lbl">Gün</div></div>
+                    <div class="total-item"><div class="total-val" id="totHours">0</div><div class="total-lbl">Saat</div></div>
+                    <div class="total-item"><div class="total-val" id="totMins">0</div><div class="total-lbl">Dakika</div></div>
+                </div>
+            </div>
+
+            <div class="glass-card" id="nextGoalCard">
+                <div class="next-goal">
+                    <div class="next-icon"><i class="fa-solid fa-heart-pulse"></i></div>
+                    <div class="next-body">
+                        <div class="next-label">Sıradaki sağlık hedefi</div>
+                        <div class="next-title" id="nextTitle">—</div>
+                        <div class="next-remain" id="nextRemain">—</div>
+                        <div class="mini-bar"><div id="nextBar"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn-soft" onclick="openSettings()"><i class="fa-solid fa-sliders"></i> Ayarları Düzenle</button>
+        </div>
+
+        <!-- ========== İSTATİSTİK ========== -->
+        <div id="tab-istatistik" class="tab-content">
+            <div class="glass-card money-hero">
+                <div class="money-label">Cebinde kalan para</div>
+                <div class="money-value" id="moneySaved">₺0,00</div>
+                <div class="money-sub" id="moneySub">—</div>
+            </div>
+
+            <div class="stat-grid">
+                <div class="stat-card">
+                    <div class="stat-icon ic-fresh"><i class="fa-solid fa-ban-smoking"></i></div>
+                    <div class="stat-val" id="statCigs">0</div>
+                    <div class="stat-lbl">sigara içilmekten kurtuldu</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon ic-money"><i class="fa-solid fa-box"></i></div>
+                    <div class="stat-val" id="statPacks">0</div>
+                    <div class="stat-lbl">paket alınmadı</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon ic-violet"><i class="fa-solid fa-calendar-day"></i></div>
+                    <div class="stat-val" id="statDaily">₺0</div>
+                    <div class="stat-lbl">günlük tasarruf</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon ic-pink"><i class="fa-solid fa-stopwatch"></i></div>
+                    <div class="stat-val" id="statEvery">—</div>
+                    <div class="stat-lbl">da bir sigara kazanıyorsun</div>
+                </div>
+            </div>
+
+            <div class="glass-card">
+                <h3><i class="fa-solid fa-chart-line"></i> Bu şekilde devam edersen</h3>
+                <div class="proj-row"><span>1 hafta</span><b id="projWeek">₺0</b></div>
+                <div class="proj-row"><span>1 ay</span><b id="projMonth">₺0</b></div>
+                <div class="proj-row"><span>1 yıl</span><b id="projYear">₺0</b></div>
+                <div class="proj-row"><span>1 yılda içilmeyecek sigara</span><b class="fresh" id="projYearCigs">0</b></div>
+            </div>
+
+            <div class="glass-card">
+                <h3><i class="fa-solid fa-gear"></i> Hesaplama Ayarları</h3>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="stPerDay">Günde içilen</label>
+                        <div class="input-suffix"><input type="number" inputmode="numeric" min="1" step="1" id="stPerDay" class="input" onchange="saveQuickStats()"><span>adet</span></div>
+                    </div>
+                    <div class="field">
+                        <label for="stPrice">Paket fiyatı</label>
+                        <div class="input-suffix"><input type="number" inputmode="decimal" min="0" step="0.5" id="stPrice" class="input" onchange="saveQuickStats()"><span>₺</span></div>
+                    </div>
+                </div>
+                <div class="hint" id="stHint">1 paket = 20 adet. Değerler değiştiği anda hesap güncellenir.</div>
+            </div>
+        </div>
+
+        <!-- ========== SAĞLIK ========== -->
+        <div id="tab-saglik" class="tab-content">
+            <div class="glass-card">
+                <div class="health-summary">
+                    <div class="hs-ring">
+                        <svg viewBox="0 0 74 74">
+                            <circle class="track" cx="37" cy="37" r="31"/>
+                            <circle class="prog" id="hsProg" cx="37" cy="37" r="31"/>
+                        </svg>
+                        <div class="hs-txt" id="hsTxt">0/12</div>
+                    </div>
+                    <div>
+                        <div class="hs-title" id="hsTitle">İyileşme süreci</div>
+                        <div class="hs-sub" id="hsSub">Son sigaradan sonra vücudunda beklenen değişimler.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="milestoneList" style="display:flex; flex-direction:column; gap:12px;"></div>
+
+            <div class="disclaimer">
+                Bu bilgiler genel rehberlerden derlenmiştir; kişiden kişiye farklılık gösterebilir ve tıbbi tavsiye yerine geçmez.
+            </div>
+        </div>
+    </div>
+
+    <!-- AYARLAR MODALI -->
+    <div id="settingsModal" class="modal" onclick="if(event.target===this) closeModal('settingsModal')">
+        <div class="modal-content">
+            <div class="modal-grip"></div>
+            <h2 class="modal-title">Ayarlar</h2>
+            <p class="modal-text">Bırakma anını ve hesaplama değerlerini düzenleyebilirsin.</p>
+            <div class="field">
+                <label for="setQuit">Bırakma tarihi ve saati</label>
+                <input type="datetime-local" id="setQuit" class="input">
+            </div>
+            <div class="field-row">
+                <div class="field">
+                    <label for="setPerDay">Günde içilen</label>
+                    <div class="input-suffix"><input type="number" inputmode="numeric" min="1" step="1" id="setPerDay" class="input"><span>adet</span></div>
+                </div>
+                <div class="field">
+                    <label for="setPrice">Paket fiyatı</label>
+                    <div class="input-suffix"><input type="number" inputmode="decimal" min="0" step="0.5" id="setPrice" class="input"><span>₺</span></div>
+                </div>
+            </div>
+            <div class="field">
+                <label for="setPack">Paketteki sigara sayısı</label>
+                <div class="input-suffix"><input type="number" inputmode="numeric" min="1" step="1" id="setPack" class="input"><span>adet</span></div>
+            </div>
+            <button class="btn-primary" onclick="saveSettings()"><i class="fa-solid fa-check"></i> Kaydet</button>
+            <button class="btn-soft" onclick="askRestart()"><i class="fa-solid fa-rotate-right"></i> Sayacı Şimdi Yeniden Başlat</button>
+            <button class="btn-soft btn-danger-soft" onclick="askWipe()"><i class="fa-solid fa-trash"></i> Tüm Verileri Sil</button>
+            <button class="btn-soft" onclick="closeModal('settingsModal')">Kapat</button>
+        </div>
+    </div>
+
+    <!-- ONAY MODALI -->
+    <div id="confirmModal" class="modal" onclick="if(event.target===this) closeModal('confirmModal')">
+        <div class="modal-content">
+            <div class="modal-grip"></div>
+            <h2 class="modal-title" id="confirmTitle">Emin misin?</h2>
+            <p class="modal-text" id="confirmText"></p>
+            <button class="btn-soft btn-danger-soft" id="confirmOk">Onayla</button>
+            <button class="btn-soft" onclick="closeModal('confirmModal')">Vazgeç</button>
+        </div>
+    </div>
+
+    <!-- LIQUID DOCK -->
+    <nav class="liquid-nav" id="liquidNav">
+        <div class="dock" id="liquidDock">
+            <div class="dock-glow" id="dockGlow"></div>
+            <svg class="dock-skin" id="dockSkin" aria-hidden="true">
+                <defs>
+                    <linearGradient id="dockFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#232a44"/>
+                        <stop offset="55%" stop-color="#171c2f"/>
+                        <stop offset="100%" stop-color="#121625"/>
+                    </linearGradient>
+                    <linearGradient id="dockStroke" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.30"/>
+                        <stop offset="45%" stop-color="#ffffff" stop-opacity="0.09"/>
+                        <stop offset="100%" stop-color="#ffffff" stop-opacity="0.04"/>
+                    </linearGradient>
+                </defs>
+                <path id="dockPath" fill="url(#dockFill)" stroke="url(#dockStroke)" stroke-width="1.3"/>
+            </svg>
+            <div class="dock-bead" id="dockBead"><span class="bead-icon" id="beadIcon"></span></div>
+            <div class="dock-tabs">
+                <button class="nav-item active" data-tab="sayac" data-c1="#7ff5ec" data-c2="#3bc9c0" onclick="switchTab('sayac', this)">
+                    <span class="tab-icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9.5 2.5h5"/><path d="M12 2.5V5"/></svg>
+                    </span>
+                    <span class="tab-label">Sayaç</span>
+                </button>
+                <button class="nav-item" data-tab="istatistik" data-c1="#ffd166" data-c2="#f7952b" onclick="switchTab('istatistik', this)">
+                    <span class="tab-icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>
+                    </span>
+                    <span class="tab-label">İstatistik</span>
+                </button>
+                <button class="nav-item" data-tab="saglik" data-c1="#8ff0a4" data-c2="#32d74b" onclick="switchTab('saglik', this)">
+                    <span class="tab-icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 00-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 000-7.8z"/><path d="M3.5 12h4l2-3 3 6 2-3h6"/></svg>
+                    </span>
+                    <span class="tab-label">Sağlık</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+    <div id="toast" class="toast"></div>
+
+    <script>
+        // ==========================================
+        //  VERİ
+        // ==========================================
+        const STORE_KEY = 'sigaraBirakData_v1';
+        const DEFAULTS = { quitAt: null, perDay: 20, packPrice: 120, packSize: 20, attempts: [] };
+        let data = loadData();
+        let currentTab = 'sayac';
+        let msBuilt = false;
+
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORE_KEY);
+                if (!raw) return { ...DEFAULTS };
+                const d = JSON.parse(raw) || {};
+                return {
+                    ...DEFAULTS, ...d,
+                    attempts: Array.isArray(d.attempts) ? d.attempts : []
+                };
+            } catch (e) { return { ...DEFAULTS }; }
+        }
+        function saveData() {
+            data.updatedAt = Date.now();
+            localStorage.setItem(STORE_KEY, JSON.stringify(data));
+        }
+        function reloadFromStorage() {
+            data = loadData();
+            applyView();
+        }
+
+        // ==========================================
+        //  YARDIMCILAR
+        // ==========================================
+        const nf0 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
+        const nf1 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+        const tl2 = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const tl0 = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 });
+        const pad = n => String(n).padStart(2, '0');
+        const MIN = 60e3, HOUR = 36e5, DAY = 864e5;
+
+        function toLocalInput(date) {
+            const d = new Date(date);
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+        function fromLocalInput(v) {
+            if (!v) return null;
+            const d = new Date(v);
+            return isNaN(d.getTime()) ? null : d;
+        }
+        function addMonths(date, n) {
+            const d = new Date(date.getTime());
+            const day = d.getDate();
+            d.setDate(1);
+            d.setMonth(d.getMonth() + n);
+            const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+            d.setDate(Math.min(day, last));
+            return d;
+        }
+        function addYears(date, n) { return addMonths(date, n * 12); }
+
+        // Takvime göre yıl, kalan gün/saat/dk/sn
+        function breakdown(start, now) {
+            let years = now.getFullYear() - start.getFullYear();
+            let anchor = addYears(start, years);
+            if (anchor > now) { years--; anchor = addYears(start, years); }
+            if (years < 0) { years = 0; anchor = start; }
+            let rest = Math.max(0, now - anchor);
+            const days = Math.floor(rest / DAY); rest -= days * DAY;
+            const hours = Math.floor(rest / HOUR); rest -= hours * HOUR;
+            const mins = Math.floor(rest / MIN); rest -= mins * MIN;
+            const secs = Math.floor(rest / 1000);
+            return { years, days, hours, mins, secs };
+        }
+
+        // Kalan süreyi okunaklı yaz (en büyük iki birim)
+        function humanDur(ms) {
+            ms = Math.max(0, ms);
+            const units = [
+                ['yıl', 365.25 * DAY], ['ay', 30.44 * DAY], ['gün', DAY],
+                ['sa', HOUR], ['dk', MIN], ['sn', 1000]
+            ];
+            const i = units.findIndex(([, size]) => ms >= size);
+            if (i === -1) return '0 sn';
+            const [n1, s1] = units[i];
+            const v1 = Math.floor(ms / s1);
+            let out = `${v1} ${n1}`;
+            if (i + 1 < units.length) {
+                const [n2, s2] = units[i + 1];
+                const v2 = Math.floor((ms - v1 * s1) / s2);
+                if (v2 > 0) out += ` ${v2} ${n2}`;
+            }
+            return out;
+        }
+
+        function formatDateTime(d) {
+            return d.toLocaleString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+        function formatDateShort(d) {
+            return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg; t.classList.add('show');
+            clearTimeout(showToast._t);
+            showToast._t = setTimeout(() => t.classList.remove('show'), 2200);
+        }
+
+        // ==========================================
+        //  SAĞLIK HEDEFLERİ
+        // ==========================================
+        const SRC = {
+            who:   { name: 'WHO', url: 'https://www.who.int/europe/news-room/fact-sheets/item/effects-of-tobacco-on-health' },
+            nhs:   { name: 'NHS', url: 'https://www.nhs.uk/better-health/quit-smoking/' },
+            sf:    { name: 'Smokefree (NCI)', url: 'https://smokefree.gov/quit-smoking/why-you-should-quit/benefits-of-quitting' },
+            mlp:   { name: 'MedlinePlus', url: 'https://medlineplus.gov/ency/article/007532.htm' },
+            cdc:   { name: 'CDC', url: 'https://www.cdc.gov/tobacco/about/benefits-of-quitting.html' }
+        };
+        const MILESTONES = [
+            { label: '20 dakika', add: d => new Date(d.getTime() + 20 * MIN), icon: 'fa-heart-pulse',
+              text: 'Sigara içerken yükselen <b>nabız ve tansiyon</b> düşmeye başlar.', src: 'who' },
+            { label: '8 saat', add: d => new Date(d.getTime() + 8 * HOUR), icon: 'fa-lungs',
+              text: 'Kandaki <b>karbonmonoksit</b> düzeyi yaklaşık yarıya iner. Kanın oksijen taşıma kapasitesi iyileşmeye başlar.', src: 'nhs' },
+            { label: '1 gün', add: d => new Date(d.getTime() + DAY), icon: 'fa-heart',
+              text: '<b>Kalp krizi riski azalmaya başlar.</b> Bu erken fayda ilk 24 saat içinde bildirilir; ilk güne özgü bir yüzde verilmez.', src: 'sf' },
+            { label: '2 gün', add: d => new Date(d.getTime() + 2 * DAY), icon: 'fa-wind',
+              text: 'Kandaki karbonmonoksit <b>sigara içmeyen birinin düzeyine</b> iner. Tat ve koku duyularında iyileşme fark edilebilir.', src: 'nhs' },
+            { label: '3 gün', add: d => new Date(d.getTime() + 3 * DAY), icon: 'fa-lungs',
+              text: '<b>Bronşlar gevşemeye başladığı için nefes almak kolaylaşabilir.</b> Bu günlerde sigara isteği, huzursuzluk ve odaklanma güçlüğü yoğun olabilir.', src: 'nhs' },
+            { label: '2 hafta', add: d => new Date(d.getTime() + 14 * DAY), icon: 'fa-person-walking',
+              text: 'Merdiven çıkarken daha az nefes nefese kaldığını fark edebilirsin. Günlük yaşamda hissedilen erken bir iyileşmedir.', src: 'sf' },
+            { label: '3 ay', add: d => addMonths(d, 3), icon: 'fa-droplet',
+              text: '<b>Dolaşım iyileşir</b>, akciğer işlevinde artış görülebilir. Öksürük, balgam ve hırıltı hafifleyebilir.', src: 'mlp' },
+            { label: '9 ay', add: d => addMonths(d, 9), icon: 'fa-head-side-cough-slash',
+              text: 'Öksürük ve nefes darlığı genellikle azalmıştır. KOAH varsa bırakmak akciğer işlevindeki kaybı yavaşlatır; önceden oluşmuş amfizem kalıcı olabilir.', src: 'who' },
+            { label: '1 yıl', add: d => addYears(d, 1), icon: 'fa-heart-circle-check',
+              text: '<b>Koroner kalp hastalığı riski</b>, sigara içmeye devam eden birinin riskinin yaklaşık yarısına iner.', src: 'who' },
+            { label: '2 yıl', add: d => addYears(d, 2), icon: 'fa-shield-heart',
+              text: '<b>Kalp krizi riskindeki düşüş belirgindir.</b> İlk gündeki azalma ile bu belirgin düşüş aynı sürecin iki aşamasıdır.', src: 'cdc' },
+            { label: '10 yıl', add: d => addYears(d, 10), icon: 'fa-ribbon',
+              text: '<b>Akciğer kanserinden ölüm riski</b>, sigara içmeye devam eden birininkinin yaklaşık yarısına iner.', src: 'who' },
+            { label: '15 yıl', add: d => addYears(d, 15), icon: 'fa-award',
+              text: '<b>Koroner kalp hastalığı riski</b>, hiç sigara içmemiş birinin düzeyine yaklaşır.', src: 'cdc' }
+        ];
+
+        function buildMilestones() {
+            const list = document.getElementById('milestoneList');
+            list.innerHTML = MILESTONES.map((m, i) => `
+                <div class="milestone upcoming" id="ms${i}">
+                    <div class="ms-head">
+                        <div class="ms-mark" id="msMark${i}">${i + 1}</div>
+                        <div>
+                            <div class="ms-time">${m.label}</div>
+                            <div class="ms-status" id="msStatus${i}">—</div>
+                        </div>
+                        <div class="ms-pct" id="msPct${i}">%0</div>
+                    </div>
+                    <div class="ms-bar"><div id="msBar${i}"></div></div>
+                    <p class="ms-text">${m.text}</p>
+                    <a class="ms-src" href="${SRC[m.src].url}" target="_blank" rel="noopener">Kaynak: ${SRC[m.src].name}<i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+                </div>`).join('');
+            msBuilt = true;
+        }
+
+        function milestoneState(quit, now) {
+            return MILESTONES.map(m => {
+                const target = m.add(quit);
+                const total = target - quit;
+                const done = now >= target;
+                const pct = done ? 100 : Math.max(0, Math.min(100, ((now - quit) / total) * 100));
+                return { target, done, pct, remain: target - now };
+            });
+        }
+
+        // ==========================================
+        //  GÖRÜNÜM
+        // ==========================================
+        function applyView() {
+            const hasData = !!data.quitAt;
+            document.getElementById('liquidNav').classList.toggle('hidden', !hasData);
+            document.getElementById('setupView').classList.toggle('active', !hasData);
+            ['sayac', 'istatistik', 'saglik'].forEach(t => {
+                document.getElementById('tab-' + t).classList.toggle('active', hasData && t === currentTab);
+            });
+            if (!hasData) {
+                document.getElementById('setupQuit').value = toLocalInput(new Date());
+                document.getElementById('badgeNum').textContent = '0';
+                return;
+            }
+            document.getElementById('stPerDay').value = data.perDay;
+            document.getElementById('stPrice').value = data.packPrice;
+            document.getElementById('stHint').textContent = `1 paket = ${data.packSize} adet. Değerler değiştiği anda hesap güncellenir.`;
+            if (!msBuilt) buildMilestones();
+            tick();
+        }
+
+        const RING_C = 2 * Math.PI * 96;
+        const HS_C = 2 * Math.PI * 31;
+
+        function tick() {
+            if (!data.quitAt) return;
+            const quit = new Date(data.quitAt);
+            const now = new Date();
+            const elapsed = Math.max(0, now - quit);
+            const future = now < quit;
+
+            // --- SAYAÇ ---
+            const b = breakdown(quit, now);
+            const totalDays = Math.floor(elapsed / DAY);
+            document.getElementById('badgeNum').textContent = nf0.format(totalDays);
+            document.getElementById('tYear').textContent = b.years;
+            document.getElementById('tDay').textContent = b.days;
+            document.getElementById('tHour').textContent = pad(b.hours);
+            document.getElementById('tMin').textContent = pad(b.mins);
+            document.getElementById('tSec').textContent = pad(b.secs);
+            document.getElementById('quitSince').textContent = formatDateTime(quit);
+            document.getElementById('totDays').textContent = nf0.format(totalDays);
+            document.getElementById('totHours').textContent = nf0.format(Math.floor(elapsed / HOUR));
+            document.getElementById('totMins').textContent = nf0.format(Math.floor(elapsed / MIN));
+
+            // Halkanın ortası: süreye göre en anlamlı birim
+            let num, unit;
+            if (elapsed < HOUR) { num = Math.floor(elapsed / MIN); unit = 'dakika'; }
+            else if (elapsed < DAY) { num = Math.floor(elapsed / HOUR); unit = 'saat'; }
+            else { num = totalDays; unit = 'gün'; }
+            document.getElementById('ringNum').textContent = nf0.format(num);
+            document.getElementById('ringUnit').textContent = unit;
+
+            // --- SAĞLIK ---
+            const states = milestoneState(quit, now);
+            const doneCount = states.filter(s => s.done).length;
+            const nextIdx = states.findIndex(s => !s.done);
+
+            // Halka = sıradaki hedefe ilerleme
+            const ringPct = nextIdx === -1 ? 100 : states[nextIdx].pct;
+            const ring = document.getElementById('ringProg');
+            ring.style.strokeDasharray = RING_C;
+            ring.style.strokeDashoffset = RING_C * (1 - ringPct / 100);
+            document.getElementById('ringSub').textContent = future
+                ? 'bırakma anı henüz gelmedi'
+                : (nextIdx === -1 ? 'tüm hedefler tamam' : `${MILESTONES[nextIdx].label} hedefine %${Math.floor(ringPct)}`);
+
+            if (nextIdx === -1) {
+                document.getElementById('nextTitle').textContent = 'Tüm sağlık hedefleri tamamlandı 🎉';
+                document.getElementById('nextRemain').textContent = '15 yılı geride bıraktın.';
+                document.getElementById('nextBar').style.width = '100%';
+            } else {
+                document.getElementById('nextTitle').textContent = MILESTONES[nextIdx].label + ' – ' + MILESTONES[nextIdx].text.replace(/<[^>]+>/g, '').split('.')[0];
+                document.getElementById('nextRemain').textContent = 'Kalan: ' + humanDur(states[nextIdx].remain);
+                document.getElementById('nextBar').style.width = states[nextIdx].pct.toFixed(2) + '%';
+            }
+
+            if (msBuilt) {
+                states.forEach((s, i) => {
+                    const el = document.getElementById('ms' + i);
+                    const cls = s.done ? 'done' : (i === nextIdx ? 'active' : 'upcoming');
+                    if (!el.classList.contains(cls)) {
+                        el.classList.remove('done', 'active', 'upcoming');
+                        el.classList.add(cls);
+                        document.getElementById('msMark' + i).innerHTML = s.done ? '<i class="fa-solid fa-check"></i>' : (i + 1);
+                    }
+                    document.getElementById('msBar' + i).style.width = s.pct.toFixed(2) + '%';
+                    document.getElementById('msPct' + i).textContent = '%' + Math.floor(s.pct);
+                    document.getElementById('msStatus' + i).textContent = s.done
+                        ? 'Tamamlandı · ' + formatDateShort(s.target)
+                        : 'Kalan: ' + humanDur(s.remain);
+                });
+            }
+            const hs = document.getElementById('hsProg');
+            hs.style.strokeDasharray = HS_C;
+            hs.style.strokeDashoffset = HS_C * (1 - doneCount / MILESTONES.length);
+            document.getElementById('hsTxt').textContent = `${doneCount}/${MILESTONES.length}`;
+            document.getElementById('hsTitle').textContent = doneCount === 0
+                ? 'İyileşme başladı'
+                : `${doneCount} hedef tamamlandı`;
+            document.getElementById('hsSub').textContent = nextIdx === -1
+                ? 'Listedeki tüm aşamaları geride bıraktın.'
+                : `Sıradaki: ${MILESTONES[nextIdx].label} (${humanDur(states[nextIdx].remain)} kaldı)`;
+
+            // --- İSTATİSTİK ---
+            const perDay = Math.max(0, Number(data.perDay) || 0);
+            const packSize = Math.max(1, Number(data.packSize) || 20);
+            const price = Math.max(0, Number(data.packPrice) || 0);
+            const perCig = price / packSize;
+            const cigsExact = (elapsed / DAY) * perDay;
+            const cigs = Math.floor(cigsExact);
+            const money = cigsExact * perCig;
+            const daily = perDay * perCig;
+
+            document.getElementById('moneySaved').textContent = tl2.format(money);
+            document.getElementById('moneySub').textContent =
+                `Sigara başına ${tl2.format(perCig)} · günde ${perDay} adet`;
+            document.getElementById('statCigs').textContent = nf0.format(cigs);
+            document.getElementById('statPacks').textContent = nf1.format(cigsExact / packSize);
+            document.getElementById('statDaily').textContent = tl0.format(daily);
+            document.getElementById('statEvery').textContent = perDay > 0 ? humanDur(DAY / perDay) : '—';
+            document.getElementById('projWeek').textContent = tl0.format(daily * 7);
+            document.getElementById('projMonth').textContent = tl0.format(daily * 30.44);
+            document.getElementById('projYear').textContent = tl0.format(daily * 365.25);
+            document.getElementById('projYearCigs').textContent = nf0.format(perDay * 365.25);
+        }
+
+        // ==========================================
+        //  KAYDETME / AYARLAR
+        // ==========================================
+        function readNumbers(prefix) {
+            const perDay = parseInt(document.getElementById(prefix + 'PerDay').value, 10);
+            const price = parseFloat(String(document.getElementById(prefix + 'Price').value).replace(',', '.'));
+            const pack = parseInt(document.getElementById(prefix + 'Pack').value, 10);
+            if (!(perDay > 0)) { showToast('Günde içilen sigara sayısını gir.'); return null; }
+            if (!(price >= 0)) { showToast('Paket fiyatını gir.'); return null; }
+            if (!(pack > 0)) { showToast('Paketteki sigara sayısını gir.'); return null; }
+            return { perDay, packPrice: price, packSize: pack };
+        }
+
+        function saveSetup() {
+            const quit = fromLocalInput(document.getElementById('setupQuit').value);
+            if (!quit) { showToast('Bırakma tarihini ve saatini seç.'); return; }
+            if (quit > new Date()) { showToast('Bırakma anı gelecekte olamaz.'); return; }
+            const nums = readNumbers('setup');
+            if (!nums) return;
+            data = { ...data, ...nums, quitAt: quit.toISOString() };
+            saveData();
+            currentTab = 'sayac';
+            applyView();
+            moveDockTo('sayac', true);
+            showToast('Takip başladı. Kolay gelsin! 💪');
+        }
+
+        function openSettings() {
+            if (!data.quitAt) return;
+            document.getElementById('setQuit').value = toLocalInput(new Date(data.quitAt));
+            document.getElementById('setPerDay').value = data.perDay;
+            document.getElementById('setPrice').value = data.packPrice;
+            document.getElementById('setPack').value = data.packSize;
+            document.getElementById('settingsModal').classList.add('open');
+        }
+        function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+        function saveSettings() {
+            const quit = fromLocalInput(document.getElementById('setQuit').value);
+            if (!quit) { showToast('Bırakma tarihini ve saatini seç.'); return; }
+            if (quit > new Date()) { showToast('Bırakma anı gelecekte olamaz.'); return; }
+            const nums = readNumbers('set');
+            if (!nums) return;
+            data = { ...data, ...nums, quitAt: quit.toISOString() };
+            saveData();
+            closeModal('settingsModal');
+            applyView();
+            showToast('Ayarlar kaydedildi.');
+        }
+
+        function saveQuickStats() {
+            const perDay = parseInt(document.getElementById('stPerDay').value, 10);
+            const price = parseFloat(String(document.getElementById('stPrice').value).replace(',', '.'));
+            if (perDay > 0) data.perDay = perDay;
+            if (price >= 0) data.packPrice = price;
+            saveData();
+            tick();
+            showToast('Hesaplama güncellendi.');
+        }
+
+        function confirmAction(title, text, okLabel, fn) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmText').textContent = text;
+            const ok = document.getElementById('confirmOk');
+            ok.textContent = okLabel;
+            ok.onclick = () => { closeModal('confirmModal'); fn(); };
+            document.getElementById('confirmModal').classList.add('open');
+        }
+
+        function askRestart() {
+            confirmAction('Sayaç yeniden başlasın mı?',
+                'Bırakma anı şu an olarak ayarlanacak. Önceki süren "denemeler" geçmişine kaydedilir.',
+                'Yeniden Başlat', () => {
+                    if (data.quitAt) data.attempts.push({ from: data.quitAt, to: new Date().toISOString() });
+                    data.quitAt = new Date().toISOString();
+                    saveData();
+                    closeModal('settingsModal');
+                    applyView();
+                    showToast('Sayaç sıfırlandı. Yeniden başlıyoruz!');
+                });
+        }
+
+        function askWipe() {
+            confirmAction('Tüm veriler silinsin mi?',
+                'Bırakma tarihi, ayarlar ve geçmiş silinecek. Bu işlem geri alınamaz.',
+                'Sil', () => {
+                    data = { ...DEFAULTS, attempts: [] };
+                    saveData();
+                    closeModal('settingsModal');
+                    currentTab = 'sayac';
+                    applyView();
+                    showToast('Veriler silindi.');
+                });
+        }
+
+        // ==========================================
+        //  SEKMELER
+        // ==========================================
+        function switchTab(tabId, btn) {
+            currentTab = tabId;
+            document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.querySelectorAll('.container > .tab-content').forEach(c => c.classList.remove('active'));
+            document.getElementById('tab-' + tabId).classList.add('active');
+            if (window.LiquidDock) window.LiquidDock.moveTo(btn);
+            tick();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        function moveDockTo(tabId) {
+            const btn = document.querySelector(`.nav-item[data-tab="${tabId}"]`);
+            if (btn && window.LiquidDock) window.LiquidDock.moveTo(btn);
+        }
+
+        // ==========================================
+        //  BAŞLAT
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            applyView();
+            setInterval(tick, 1000);
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+        });
+    </script>
+
+    <!-- ===== LIQUID DOCK: kayan daire + eriyen (meniscus) bar ===== -->
+    <script>
+    (function () {
+        const dock   = document.getElementById('liquidDock');
+        const svg    = document.getElementById('dockSkin');
+        const path   = document.getElementById('dockPath');
+        const bead   = document.getElementById('dockBead');
+        const glow   = document.getElementById('dockGlow');
+        const icon   = document.getElementById('beadIcon');
+        const tabs   = dock ? Array.from(dock.querySelectorAll('.nav-item')) : [];
+        if (!dock || !path || tabs.length === 0) return;
+
+        const H  = 66;
+        const R  = 26;
+        const BR = 29;
+        const GAP = 5;
+        const SR = BR + GAP;
+        const K  = 11;
+        const HC = Math.sqrt(SR * SR - K * K);
+        const SH = 22;
+
+        let W = 0, cx = 0, target = 0, vel = 0, raf = null, activeIndex = 0;
+
+        function buildPath(x) {
+            const tx = K / SR, ty = HC / SR;
+            x = Math.min(Math.max(x, R + HC * 0.35), W - R - HC * 0.35);
+            const L = x - HC, Rt = x + HC;
+            const shL = Math.max(0, Math.min(SH, L - R));
+            const shR = Math.max(0, Math.min(SH, (W - R) - Rt));
+            const a = Math.max(R, L - shL);
+            const b = Math.min(W - R, Rt + shR);
+            const c1x = a + shL * 0.55,       c1y = 0;
+            const c2x = L - shL * 0.55 * tx,  c2y = -shL * 0.55 * ty;
+            const d1x = Rt + shR * 0.55 * tx, d1y = -shR * 0.55 * ty;
+            const d2x = b - shR * 0.55,       d2y = 0;
+            return [
+                `M ${R} 0`,
+                `L ${a.toFixed(2)} 0`,
+                `C ${c1x.toFixed(2)} ${c1y}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${L.toFixed(2)} 0`,
+                `A ${SR} ${SR} 0 0 0 ${Rt.toFixed(2)} 0`,
+                `C ${d1x.toFixed(2)} ${d1y.toFixed(2)}, ${d2x.toFixed(2)} ${d2y}, ${b.toFixed(2)} 0`,
+                `L ${W - R} 0`,
+                `A ${R} ${R} 0 0 1 ${W} ${R}`,
+                `L ${W} ${H - R}`,
+                `A ${R} ${R} 0 0 1 ${W - R} ${H}`,
+                `L ${R} ${H}`,
+                `A ${R} ${R} 0 0 1 0 ${H - R}`,
+                `L 0 ${R}`,
+                `A ${R} ${R} 0 0 1 ${R} 0`,
+                'Z'
+            ].join(' ');
+        }
+
+        function draw() {
+            path.setAttribute('d', buildPath(cx));
+            bead.style.transform = `translate3d(${(cx - BR).toFixed(2)}px,0,0)`;
+            glow.style.transform = `translate3d(${(cx - 46).toFixed(2)}px,0,0)`;
+        }
+
+        function centerOf(el) {
+            const r = el.getBoundingClientRect();
+            const d = dock.getBoundingClientRect();
+            return r.left - d.left + r.width / 2;
+        }
+
+        function tick() {
+            const diff = target - cx;
+            vel += diff * 0.135;
+            vel *= 0.76;
+            cx += vel;
+            if (Math.abs(diff) < 0.25 && Math.abs(vel) < 0.25) {
+                cx = target; vel = 0; draw(); raf = null; return;
+            }
+            draw();
+            raf = requestAnimationFrame(tick);
+        }
+
+        function hexA(hex, a) {
+            const h = hex.replace('#', '');
+            const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+            return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+        }
+
+        function paint(tab) {
+            const c1 = tab.dataset.c1 || '#4cc9f0';
+            const c2 = tab.dataset.c2 || '#4361ee';
+            bead.style.background = `linear-gradient(160deg, ${c1} 0%, ${c2} 100%)`;
+            bead.style.boxShadow = `0 0 0 1px rgba(255,255,255,0.20), 0 12px 26px ${hexA(c2, 0.45)}, 0 0 30px ${hexA(c1, 0.40)}`;
+            glow.style.background = c1;
+            tabs.forEach(t => { const l = t.querySelector('.tab-label'); if (l) l.style.color = ''; });
+            const lbl = tab.querySelector('.tab-label');
+            if (lbl) lbl.style.color = c1;
+            icon.innerHTML = tab.querySelector('.tab-icon').innerHTML;
+        }
+
+        function moveTo(tab, instant) {
+            const idx = tabs.indexOf(tab);
+            if (idx === -1) return;
+            activeIndex = idx;
+            tabs.forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            paint(tab);
+            bead.classList.add('pop');
+            setTimeout(() => bead.classList.remove('pop'), 170);
+            target = centerOf(tab);
+            if (instant || !W) { measure(true); return; }
+            if (!raf) raf = requestAnimationFrame(tick);
+        }
+
+        function measure(keepInstant) {
+            W = dock.clientWidth;
+            if (!W) return;
+            svg.setAttribute('width', W);
+            svg.setAttribute('height', H);
+            svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+            target = centerOf(tabs[activeIndex]);
+            if (keepInstant) { cx = target; vel = 0; }
+            draw();
+        }
+
+        window.LiquidDock = { moveTo: (tab) => moveTo(tab) };
+
+        const startTab = tabs.find(t => t.classList.contains('active')) || tabs[0];
+        activeIndex = tabs.indexOf(startTab);
+        paint(startTab);
+        measure(true);
+
+        window.addEventListener('resize', () => measure(true));
+        window.addEventListener('orientationchange', () => setTimeout(() => measure(true), 250));
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => measure(true));
+        if (window.ResizeObserver) new ResizeObserver(() => measure(true)).observe(dock);
+    })();
+    </script>
+    <!-- ===== /LIQUID DOCK ===== -->
+</body>
+</html>
